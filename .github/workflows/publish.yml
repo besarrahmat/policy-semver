@@ -27,7 +27,7 @@ jobs:
           # Do NOT set registry-url when using Trusted Publishing without NODE_AUTH_TOKEN.
           # setup-node writes _authToken=${NODE_AUTH_TOKEN}; empty token → ENEEDAUTH.
 
-      - run: npm install -g npm@12.2.1 # trusted publishing needs npm CLI >= 11.5.1
+      - run: npm install -g npm@12.2.3 # trusted publishing needs npm CLI >= 11.5.1
 
       - run: pnpm install --frozen-lockfile
 
