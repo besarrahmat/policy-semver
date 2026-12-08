@@ -21,7 +21,7 @@
     "prebuild": "pnpm sync:schema"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@types/node": "^26.6.11",
     "fast-check": "^4.11.0",
     "only-allow": "^1.2.2",
