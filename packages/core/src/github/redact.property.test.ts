@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { redactSecrets } from "./redact.js";
 
@@ -32,8 +32,8 @@ const around = fc.constantFrom(
 );
 
 describe("redactSecrets invariants (I6)", () => {
-  it("no token survives, whatever punctuation surrounds it", () => {
-    fc.assert(
+  it("no token survives, whatever punctuation surrounds it", async () => {
+    await fc.assert(
       fc.property(
         fc.string({ maxLength: 10 }),
         around,
@@ -46,8 +46,8 @@ describe("redactSecrets invariants (I6)", () => {
     );
   });
 
-  it("credentials in a remote URL do not survive", () => {
-    fc.assert(
+  it("credentials in a remote URL do not survive", async () => {
+    await fc.assert(
       fc.property(alnum(8), alnum(20), (user, pass) => {
         const out = redactSecrets(
           `fatal: https://${user}:${pass}@github.com/o/r`,
@@ -58,8 +58,8 @@ describe("redactSecrets invariants (I6)", () => {
     );
   });
 
-  it("is idempotent", () => {
-    fc.assert(
+  it("is idempotent", async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 40 }), (text) => {
         const once = redactSecrets(text);
         expect(redactSecrets(once)).toBe(once);
