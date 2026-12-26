@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { redactSecrets } from "../github/redact.js";
 import { extractReleaseSection } from "./extract-section.js";
@@ -48,25 +48,22 @@ describe("changelog invariants", () => {
 
   it("any subjects: the section can be read back as written (I5)", async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.array(subject, { maxLength: 4 }),
-        async (subjects) => {
-          const cwd = await mkdtemp(path.join(tmpdir(), "ps-cl-"));
-          const result = await write(cwd, "1.1.0", subjects);
-          expect(result.wrote).toBe(true);
-          const file = await readFile(path.join(cwd, "CHANGELOG.md"), "utf8");
-          expect(extractReleaseSection(file, "1.1.0")).toBe(
-            result.sectionMarkdown,
-          );
-        },
-      ),
+      fc.property(fc.array(subject, { maxLength: 4 }), async (subjects) => {
+        const cwd = await mkdtemp(path.join(tmpdir(), "ps-cl-"));
+        const result = await write(cwd, "1.1.0", subjects);
+        expect(result.wrote).toBe(true);
+        const file = await readFile(path.join(cwd, "CHANGELOG.md"), "utf8");
+        expect(extractReleaseSection(file, "1.1.0")).toBe(
+          result.sectionMarkdown,
+        );
+      }),
       runs,
     );
   });
 
   it("a release never disturbs the earlier ones or the next release", async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.array(subject, { maxLength: 3 }),
         fc.array(subject, { maxLength: 3 }),
         async (first, second) => {
@@ -89,7 +86,7 @@ describe("changelog invariants", () => {
 
   it("writing the same version twice is a no-op", async () => {
     await fc.assert(
-      fc.asyncProperty(subject, async (s) => {
+      fc.property(subject, async (s) => {
         const cwd = await mkdtemp(path.join(tmpdir(), "ps-cl-"));
         await write(cwd, "1.1.0", [s]);
         const file = await readFile(path.join(cwd, "CHANGELOG.md"), "utf8");
@@ -104,7 +101,7 @@ describe("changelog invariants", () => {
 
   it("an existing file's line endings survive", async () => {
     await fc.assert(
-      fc.asyncProperty(eol, async (nl) => {
+      fc.property(eol, async (nl) => {
         const cwd = await mkdtemp(path.join(tmpdir(), "ps-cl-"));
         const raw = `# Changelog${nl}${nl}## [1.0.0] - 2026-01-01${nl}${nl}- a${nl}`;
         await writeFile(path.join(cwd, "CHANGELOG.md"), raw);
@@ -119,7 +116,7 @@ describe("changelog invariants", () => {
   it("no secret reaches the file (I6)", async () => {
     const secret = "ghp_abcdefghijklmnopqrstuvwxyz012345";
     await fc.assert(
-      fc.asyncProperty(subject, async (s) => {
+      fc.property(subject, async (s) => {
         const cwd = await mkdtemp(path.join(tmpdir(), "ps-cl-"));
         await write(cwd, "1.1.0", [`${s} ${secret}`]);
         const file = await readFile(path.join(cwd, "CHANGELOG.md"), "utf8");

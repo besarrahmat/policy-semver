@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { decideBumpGuards } from "../bump/guards.js";
 import { classify } from "./classify.js";
@@ -22,8 +22,8 @@ const version = fc
   .map((p) => p.join("."));
 
 describe("classify invariants", () => {
-  it("never returns a major without the env, for any text (I3)", () => {
-    fc.assert(
+  it("never returns a major without the env, for any text (I3)", async () => {
+    await fc.assert(
       fc.property(commits, text, version, (list, prTitle, currentVersion) => {
         const { kind } = classify({
           commits: list,
@@ -36,8 +36,8 @@ describe("classify invariants", () => {
     );
   });
 
-  it("any feat: commit makes it at least a minor, whatever surrounds it", () => {
-    fc.assert(
+  it("any feat: commit makes it at least a minor, whatever surrounds it", async () => {
+    await fc.assert(
       fc.property(commits, commits, version, (a, b, currentVersion) => {
         const { kind } = classify({
           commits: [...a, { subject: "feat: x" }, ...b],
@@ -49,7 +49,7 @@ describe("classify invariants", () => {
     );
   });
 
-  it("whitespace and emoji around a subject do not change its type", () => {
+  it("whitespace and emoji around a subject do not change its type", async () => {
     const decoration = fc.constantFrom(
       "",
       " ",
@@ -59,7 +59,7 @@ describe("classify invariants", () => {
       " ✨ ",
       "🚀",
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         decoration,
         decoration,
@@ -72,8 +72,8 @@ describe("classify invariants", () => {
     );
   });
 
-  it("normalizeSubject is idempotent", () => {
-    fc.assert(
+  it("normalizeSubject is idempotent", async () => {
+    await fc.assert(
       fc.property(text, (s) => {
         const once = normalizeSubject(s);
         expect(normalizeSubject(once)).toBe(once);
@@ -95,16 +95,16 @@ describe("skip marker invariants", () => {
     });
   const plain = fc.string({ maxLength: 30 }).filter((s) => !s.includes("["));
 
-  it("text without the marker never cancels a release", () => {
-    fc.assert(
+  it("text without the marker never cancels a release", async () => {
+    await fc.assert(
       fc.property(plain, (t) => {
         expect(guards(t).allowWrite).toBe(true);
       }),
     );
   });
 
-  it("a marker ending a line always cancels, whatever precedes it", () => {
-    fc.assert(
+  it("a marker ending a line always cancels, whatever precedes it", async () => {
+    await fc.assert(
       fc.property(plain, plain, (before, after) => {
         const t = `${before.replace(/[\r\n]/g, " ")} [skip version]\n${after}`;
         expect(guards(t).allowWrite).toBe(false);
@@ -112,8 +112,8 @@ describe("skip marker invariants", () => {
     );
   });
 
-  it("a marker followed by prose on its line never cancels", () => {
-    fc.assert(
+  it("a marker followed by prose on its line never cancels", async () => {
+    await fc.assert(
       fc.property(plain, (before) => {
         const t = `${before.replace(/[\r\n]/g, " ")} [skip version] is a marker`;
         expect(guards(t).allowWrite).toBe(true);

@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { applyBump } from "./apply-bump.js";
 import { parseEnvMajor } from "./parse-env-major.js";
@@ -29,8 +29,8 @@ function isGreater(a: string, b: string): boolean {
 }
 
 describe("version invariants", () => {
-  it("parse and format round-trip, or the version is refused", () => {
-    fc.assert(
+  it("parse and format round-trip, or the version is refused", async () => {
+    await fc.assert(
       fc.property(version, (v) => {
         let parts: ReturnType<typeof parseSemVer>;
         try {
@@ -43,8 +43,8 @@ describe("version invariants", () => {
     );
   });
 
-  it("a bump yields a valid, strictly greater version, or refuses", () => {
-    fc.assert(
+  it("a bump yields a valid, strictly greater version, or refuses", async () => {
+    await fc.assert(
       fc.property(
         version,
         fc.constantFrom("minor", "patch") as fc.Arbitrary<"minor" | "patch">,
@@ -62,8 +62,8 @@ describe("version invariants", () => {
     );
   });
 
-  it("the major env is a safe integer, or refused", () => {
-    fc.assert(
+  it("the major env is a safe integer, or refused", async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 30 }), (raw) => {
         let major: number | null;
         try {
@@ -74,7 +74,7 @@ describe("version invariants", () => {
         if (major !== null) expect(Number.isSafeInteger(major)).toBe(true);
       }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(digits, (raw) => {
         let major: number | null;
         try {
@@ -87,7 +87,7 @@ describe("version invariants", () => {
     );
   });
 
-  it("toVersionFiles keeps every entry, or refuses", () => {
+  it("toVersionFiles keeps every entry, or refuses", async () => {
     const entry = fc.constantFrom(
       "VERSION",
       "a/VERSION",
@@ -97,7 +97,7 @@ describe("version invariants", () => {
       "VERSION.txt",
       "package.json5",
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.uniqueArray(entry, { maxLength: 5 }), (list) => {
         let files: ReturnType<typeof toVersionFiles>;
         try {
@@ -135,35 +135,29 @@ describe("package.json write invariants (I10)", () => {
 
   it("changes the version and nothing else", async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fields,
-        fields,
-        layout,
-        eol,
-        async (a, b, indent, nl) => {
-          const cwd = await mkdtemp(path.join(tmpdir(), "ps-pkg-"));
-          const rel = "package.json";
-          const raw = `${JSON.stringify({ ...a, version: "1.0.0", ...b, version2: 1 }, null, indent).replace(/\n/g, nl)}${nl}`;
-          await writeFile(path.join(cwd, rel), raw);
-          await writeVersion({
-            cwd,
-            nextVersion: "1.1.0",
-            dryRun: false,
-            allowWrite: true,
-            files: { packageJson: rel },
-          });
-          const after = await readFile(path.join(cwd, rel), "utf8");
-          expect(JSON.parse(after).version).toBe("1.1.0");
-          expect(
-            after
-              .replace('"version": "1.1.0"', '"version": "1.0.0"')
-              .replace('"version":"1.1.0"', '"version":"1.0.0"'),
-          ).toBe(raw);
-          expect(await readVersion({ cwd, files: { packageJson: rel } })).toBe(
-            "1.1.0",
-          );
-        },
-      ),
+      fc.property(fields, fields, layout, eol, async (a, b, indent, nl) => {
+        const cwd = await mkdtemp(path.join(tmpdir(), "ps-pkg-"));
+        const rel = "package.json";
+        const raw = `${JSON.stringify({ ...a, version: "1.0.0", ...b, version2: 1 }, null, indent).replace(/\n/g, nl)}${nl}`;
+        await writeFile(path.join(cwd, rel), raw);
+        await writeVersion({
+          cwd,
+          nextVersion: "1.1.0",
+          dryRun: false,
+          allowWrite: true,
+          files: { packageJson: rel },
+        });
+        const after = await readFile(path.join(cwd, rel), "utf8");
+        expect(JSON.parse(after).version).toBe("1.1.0");
+        expect(
+          after
+            .replace('"version": "1.1.0"', '"version": "1.0.0"')
+            .replace('"version":"1.1.0"', '"version":"1.0.0"'),
+        ).toBe(raw);
+        expect(await readVersion({ cwd, files: { packageJson: rel } })).toBe(
+          "1.1.0",
+        );
+      }),
       runs,
     );
   });
